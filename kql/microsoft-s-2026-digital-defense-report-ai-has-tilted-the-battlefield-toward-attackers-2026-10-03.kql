@@ -1,0 +1,32 @@
+// What the 2026 Microsoft Digital Defense Report Changes in a Hunt
+// Guide: https://threathuntersjournal.com/blog/microsoft-s-2026-digital-defense-report-ai-has-tilted-the-battlefield-toward-attackers-2026-10-03
+// Interactive Workbench: https://threathuntersjournal.com/packs/microsoft-s-2026-digital-defense-report-ai-has-tilted-the-battlefield-toward-attackers-2026-10-03
+// MITRE ATT&CK: T1110.003, T1550, T1098, T1190
+// Source: Threat Hunters Journal (edited by Rob Brydon)
+// Query 1: In Microsoft Sentinel, `SigninLogs.ResultType` is `0` on success and another string on failure. `AuthenticationProtocol` is a different column. Spray is many accounts failing from one address, then one of them succeeding.
+let window = 1h;
+SigninLogs
+| where TimeGenerated > ago(7d)
+| where ResultType != "0"
+| summarize FailedAccounts = dcount(UserPrincipalName), Failures = count() by IPAddress, bin(TimeGenerated, window)
+| where FailedAccounts >= 15 and Failures >= 30
+| project IPAddress, TimeGenerated, FailedAccounts, Failures
+
+// Query 2: Fifteen accounts and thirty failures in an hour is a review threshold, not a figure from the report. Lower it if your tenant is small. Then join successes from those addresses:
+let noisy = SigninLogs
+    | where TimeGenerated > ago(7d)
+    | where ResultType != "0"
+    | summarize FailedAccounts = dcount(UserPrincipalName) by IPAddress, bin(TimeGenerated, 1h)
+    | where FailedAccounts >= 15
+    | distinct IPAddress;
+SigninLogs
+| where TimeGenerated > ago(7d)
+| where ResultType == "0"
+| where IPAddress in (noisy)
+| project TimeGenerated, UserPrincipalName, IPAddress, AppDisplayName, AuthenticationRequirement, UserAgent
+
+// Query 3: After a user compromise, look for credentials that are not a person. In `SigninLogs`, service-principal sign-ins are a different category than user sign-ins. In Defender XDR, `CloudAppEvents` records application and key activity. The report does not name an ActionType. The activity to review, in the hour after the user success above, is a new credential on an application, a new role assignment, or a mailbox rule. Mailbox rules are the collection step. Role assignments are the privilege step. A new client secret is the non-human identity the summary describes.
+CloudAppEvents
+| where Timestamp > ago(7d)
+| where ActionType has_any ("Add app role assignment", "Add member to role", "Add service principal credentials", "Update application", "New-InboxRule")
+| project Timestamp, ActionType, AccountDisplayName, AccountObjectId, IPAddress, Application, ObjectName

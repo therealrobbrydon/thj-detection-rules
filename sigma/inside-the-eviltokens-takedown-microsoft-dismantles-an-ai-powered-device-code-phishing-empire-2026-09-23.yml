@@ -1,0 +1,30 @@
+# Hunting EvilTokens Device-Code Phishing in Entra ID
+# Guide: https://threathuntersjournal.com/blog/inside-the-eviltokens-takedown-microsoft-dismantles-an-ai-powered-device-code-phishing-empire-2026-09-23
+# Interactive Workbench: https://threathuntersjournal.com/packs/inside-the-eviltokens-takedown-microsoft-dismantles-an-ai-powered-device-code-phishing-empire-2026-09-23
+# MITRE ATT&CK: T1566, T1204.001, T1528, T1550, T1098, T1114.003
+# Source: Threat Hunters Journal (edited by Rob Brydon)
+title: Successful Entra ID device-code sign-in
+id: 13adbea0-2b77-4f35-a1bc-368231e609b1
+status: experimental
+description: Successful Microsoft Entra sign-in using the deviceCode protocol, the flow Microsoft says EvilTokens abuses.
+references:
+    - https://www.microsoft.com/en-us/security/blog/2026/09/22/unmasking-eviltokens-getting-to-the-root-of-device-code-phishing/
+    - https://learn.microsoft.com/en-us/azure/azure-monitor/reference/tables/signinlogs
+author: Rob Brydon
+date: 2026-10-08
+logsource:
+    product: azure
+    service: signinlogs
+detection:
+    selection:
+        AuthenticationProtocol: deviceCode
+        ResultType: '0'
+    condition: selection
+falsepositives:
+    - A Teams room, printer, or CLI that is supposed to use device code
+level: medium
+tags:
+    - attack.credential_access
+    - attack.t1528
+    - attack.initial_access
+    - attack.t1566

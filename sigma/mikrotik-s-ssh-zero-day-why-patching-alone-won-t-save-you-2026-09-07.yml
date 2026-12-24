@@ -1,0 +1,29 @@
+# Hunting the September 2026 MikroTik RouterOS SSH Bugs
+# Guide: https://threathuntersjournal.com/blog/mikrotik-s-ssh-zero-day-why-patching-alone-won-t-save-you-2026-09-07
+# Interactive Workbench: https://threathuntersjournal.com/packs/mikrotik-s-ssh-zero-day-why-patching-alone-won-t-save-you-2026-09-07
+# MITRE ATT&CK: T1190, T1136, T1053, T1557, T1552
+# Source: Threat Hunters Journal (edited by Rob Brydon)
+title: MikroTik RouterOS Flagged compromise log
+id: 8b849ef7-52b1-47e3-aa69-37f93a28f1b3
+status: experimental
+description: MikroTik says a compromised RouterOS device writes a critical log entry that the device has been Flagged.
+references:
+    - https://mikrotik.com/supportsec/september-2026-vulnerability/
+author: Rob Brydon
+date: 2026-10-08
+logsource:
+    category: syslog
+    product: mikrotik
+detection:
+    selection:
+        severity: critical
+        message|contains: 'Flagged'
+    condition: selection
+falsepositives:
+    - A lab router MikroTik already marked Flagged during a test
+level: high
+tags:
+    - attack.initial_access
+    - attack.t1190
+    - attack.persistence
+    - attack.t1136

@@ -1,0 +1,11 @@
+# Hunting PaperCut NG/MF After the August 2026 Emergency Patches
+# Guide: https://threathuntersjournal.com/blog/papercut-s-second-emergency-patch-why-the-first-fix-didn-t-hold-2026-08-31
+# Interactive Workbench: https://threathuntersjournal.com/packs/papercut-s-second-emergency-patch-why-the-first-fix-didn-t-hold-2026-08-31
+# MITRE ATT&CK: T1190, T1059, T1059.003, T1018, T1219, T1070
+# Source: Threat Hunters Journal (edited by Rob Brydon)
+# Query 1: Splunk, pointed at the PaperCut `server.log` sourcetype:
+index=papercut earliest=-60d@d ( "jdbc:no:x" OR "jdbc:derby:memory:pwn" OR "VALUES CAST(X'cafebabe" OR "No suitable driver found" OR "Database error looking up cardID" )
+| stats count, earliest(_time) as first_seen, latest(_time) as last_seen by host, source
+
+index=edr earliest=-60d@d (parent_process="pc-app.exe" OR parent_process="pc-app") (process_name="cmd.exe" OR process_name="powershell.exe") (command="*whoami*" OR command="*nltest*" OR command="*AnyDesk.exe*" OR command="*ace.exe*")
+| stats count, values(command) as command by host, user

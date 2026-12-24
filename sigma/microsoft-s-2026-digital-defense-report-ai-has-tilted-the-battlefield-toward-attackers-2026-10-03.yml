@@ -1,0 +1,27 @@
+# What the 2026 Microsoft Digital Defense Report Changes in a Hunt
+# Guide: https://threathuntersjournal.com/blog/microsoft-s-2026-digital-defense-report-ai-has-tilted-the-battlefield-toward-attackers-2026-10-03
+# Interactive Workbench: https://threathuntersjournal.com/packs/microsoft-s-2026-digital-defense-report-ai-has-tilted-the-battlefield-toward-attackers-2026-10-03
+# MITRE ATT&CK: T1110.003, T1550, T1098, T1190
+# Source: Threat Hunters Journal (edited by Rob Brydon)
+title: Entra ID sign-in failure for password-spray baselining
+id: 49c69814-572b-45a3-9d64-db9c6f3da4f0
+status: experimental
+description: Failed Entra sign-in. The 2026 Microsoft Digital Defense Report says a significant portion of intrusions lead to internal password spray. Threshold by source address before alerting.
+references:
+    - https://www.microsoft.com/en-us/security/security-insider/threat-landscape/2026-digital-defense-report
+    - https://learn.microsoft.com/en-us/azure/azure-monitor/reference/tables/signinlogs
+author: Rob Brydon
+date: 2026-10-08
+logsource:
+    product: azure
+    service: signinlogs
+detection:
+    selection:
+        ResultType: '50126'
+    condition: selection
+falsepositives:
+    - Users who mistype a password. Aggregate by IPAddress before this is an alert.
+level: low
+tags:
+    - attack.credential_access
+    - attack.t1110.003

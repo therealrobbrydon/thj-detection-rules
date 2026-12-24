@@ -1,0 +1,45 @@
+# Hunting UAT-11985: Real-Time Google Session Theft Behind Event Invites
+# Guide: https://threathuntersjournal.com/blog/hunting-uat-11985-google-aitm-kit
+# Interactive Workbench: https://threathuntersjournal.com/packs/hunting-uat-11985-google-aitm-kit
+# MITRE ATT&CK: T1566.002, T1566.001, T1204.001, T1557, T1539, T1550.004
+# Source: Threat Hunters Journal (edited by Rob Brydon)
+title: UAT-11985 Google AiTM kit URL or request name
+id: 92e689a7-235a-4f7d-9656-5d4e7dca8cd1
+status: experimental
+description: Proxy hit on a host or request string Cisco Talos published for the UAT-11985 Google AiTM phishing kit.
+references:
+    - https://blog.talosintelligence.com/uat-11985/
+    - https://github.com/Cisco-Talos/IOCs/blob/main/2026/10/uat-11985.txt
+author: Rob Brydon
+date: 2026-10-08
+logsource:
+    category: proxy
+detection:
+    selection_host_suffix:
+        cs-host|endswith:
+            - '.morelessty.com'
+            - '.centerhoti.com'
+            - '.natrlyi.com'
+    selection_host_apex:
+        cs-host:
+            - 'morelessty.com'
+            - 'centerhoti.com'
+            - 'natrlyi.com'
+    selection_paths:
+        c-uri|contains:
+            - 'google_login_start'
+            - 'google_login_check'
+            - 'google_input_identifier'
+            - '/google-login-assets/operation-success.html'
+    condition: selection_host_suffix or selection_host_apex or selection_paths
+falsepositives:
+    - A researcher or sandbox detonating the published sample
+level: high
+tags:
+    - attack.initial_access
+    - attack.t1566.002
+    - attack.execution
+    - attack.t1204.001
+    - attack.credential_access
+    - attack.t1557
+    - attack.t1539

@@ -1,0 +1,27 @@
+# Hunting UAT-11985: Real-Time Google Session Theft Behind Event Invites
+# Guide: https://threathuntersjournal.com/blog/hunting-uat-11985-google-aitm-kit
+# Interactive Workbench: https://threathuntersjournal.com/packs/hunting-uat-11985-google-aitm-kit
+# MITRE ATT&CK: T1566.002, T1566.001, T1204.001, T1557, T1539, T1550.004
+# Source: Threat Hunters Journal (edited by Rob Brydon)
+# Query 1: Splunk field names vary. This SPL is valid; point `cs_host`, `uri`, and `src_ip` at your proxy sourcetype, and point the mail search at your sender and URL fields.
+index=proxy earliest=-180d@d (
+    cs_host="*.morelessty.com" OR cs_host="morelessty.com"
+    OR cs_host="*.centerhoti.com" OR cs_host="centerhoti.com"
+    OR cs_host="*.natrlyi.com" OR cs_host="natrlyi.com"
+    OR uri="*google_login_start*"
+    OR uri="*google_login_check*"
+    OR uri="*google_input_identifier*"
+    OR uri="*/google-login-assets/operation-success.html*"
+)
+| stats count, values(uri) as uri, values(cs_host) as host, earliest(_time) as first_seen, latest(_time) as last_seen by src_ip
+| sort - count
+
+index=email earliest=-180d@d (
+    sender="hoangthikieuanh254@gmail.com"
+    OR sender="chenzhengyu1989@gmail.com"
+    OR sender="tonn9127@gmail.com"
+    OR url_domain="morelessty.com"
+    OR url_domain="centerhoti.com"
+    OR url_domain="natrlyi.com"
+)
+| stats count, values(subject) as subject, values(recipient) as recipient by sender

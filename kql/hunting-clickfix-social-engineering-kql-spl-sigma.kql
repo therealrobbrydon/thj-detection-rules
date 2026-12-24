@@ -1,0 +1,31 @@
+// Hunting ClickFix Social Engineering: KQL, Splunk SPL, and Sigma Queries for Windows RunMRU and LOLBin Chains
+// Guide: https://threathuntersjournal.com/blog/hunting-clickfix-social-engineering-kql-spl-sigma
+// Interactive Workbench: https://threathuntersjournal.com/packs/hunting-clickfix-social-engineering-kql-spl-sigma
+// MITRE ATT&CK: T1189, T1566.002, T1204, T1059.001, T1059.003, T1218.005, T1105
+// Source: Threat Hunters Journal (edited by Rob Brydon)
+// Query 1: The first KQL query joins `RunMRU` registry writes with suspicious LOLBin command strings, catching both URL fetches and trailing-comment obfuscation immediately after a user pastes into `Win+R`:
+let lookback = 7d;
+DeviceRegistryEvents
+| where Timestamp > ago(lookback)
+| where RegistryKey has @"\Explorer\RunMRU"
+| where RegistryValueName != "MRUList"
+| where RegistryValueData has_any (
+    "mshta", "powershell", "pwsh", "cmd /c", "msiexec", "curl ", "certutil",
+    "http://", "https://", "iex", "irm ", "Invoke-WebRequest", "FromBase64String",
+    "not a robot", "verify", "captcha", "cloudflare"
+)
+| project Timestamp, DeviceName, InitiatingProcessAccountName, RegistryValueName, RegistryValueData
+| sort by Timestamp desc
+
+// Query 2: A second KQL hunt targets `explorer.exe` directly spawning script interpreters or `mshta.exe` with remote URLs, encoded commands, or hidden window flags—useful when registry auditing is unavailable:
+let lookback = 7d;
+DeviceProcessEvents
+| where Timestamp > ago(lookback)
+| where InitiatingProcessFileName =~ "explorer.exe"
+| where FileName in~ ("mshta.exe", "powershell.exe", "pwsh.exe", "cmd.exe", "msiexec.exe", "wscript.exe", "cscript.exe", "conhost.exe")
+| where ProcessCommandLine has_any (
+    "http://", "https://", "iex", "irm ", "iwr ", "DownloadString",
+    "-enc", "-EncodedCommand", "-w hidden", "-WindowStyle Hidden", "/i http", "mshta"
+)
+| project Timestamp, DeviceName, AccountName, FileName, ProcessCommandLine, InitiatingProcessCommandLine
+| sort by Timestamp desc

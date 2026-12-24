@@ -1,0 +1,17 @@
+// Hunting PaperCut NG/MF After the August 2026 Emergency Patches
+// Guide: https://threathuntersjournal.com/blog/papercut-s-second-emergency-patch-why-the-first-fix-didn-t-hold-2026-08-31
+// Interactive Workbench: https://threathuntersjournal.com/packs/papercut-s-second-emergency-patch-why-the-first-fix-didn-t-hold-2026-08-31
+// MITRE ATT&CK: T1190, T1059, T1059.003, T1018, T1219, T1070
+// Source: Threat Hunters Journal (edited by Rob Brydon)
+// Query 1: The log strings are case-sensitive enough to search as substrings. The process hunt is the parent PaperCut named.
+DeviceProcessEvents
+| where Timestamp > ago(60d)
+| where InitiatingProcessFileName in~ ("pc-app.exe", "pc-app")
+| where FileName in~ ("cmd.exe", "powershell.exe", "pwsh.exe")
+| project Timestamp, DeviceName, FileName, ProcessCommandLine, InitiatingProcessFileName, AccountName
+
+DeviceFileEvents
+| where Timestamp > ago(60d)
+| where FolderPath has "JWrapper-Remote Access" or FileName =~ "SimpleService.exe"
+    or (FolderPath has "ProgramData" and FileName in~ ("ace.exe", "AnyDesk.exe"))
+| project Timestamp, DeviceName, ActionType, FileName, FolderPath, InitiatingProcessFileName

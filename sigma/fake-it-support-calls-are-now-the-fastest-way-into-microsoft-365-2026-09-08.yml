@@ -1,0 +1,40 @@
+# Hunting Microsoft Teams Help-Desk Vishing and Quick Assist
+# Guide: https://threathuntersjournal.com/blog/fake-it-support-calls-are-now-the-fastest-way-into-microsoft-365-2026-09-08
+# Interactive Workbench: https://threathuntersjournal.com/packs/fake-it-support-calls-are-now-the-fastest-way-into-microsoft-365-2026-09-08
+# MITRE ATT&CK: T1566.004, T1566.003, T1219, T1557, T1539, T1105, T1569.002, T1486
+# Source: Threat Hunters Journal (edited by Rob Brydon)
+title: BITSAdmin or curl contacting Storm-1811 download domains
+id: 22db1913-82da-45c8-9b52-d748b669db48
+status: experimental
+description: Microsoft's May 2024 Storm-1811 report names antispam and upd domains used to download batch files and ZIPs after a Quick Assist session.
+references:
+    - https://www.microsoft.com/en-us/security/blog/2024/05/15/threat-actors-misusing-quick-assist-in-social-engineering-attacks-leading-to-ransomware/
+author: Rob Brydon
+date: 2026-10-08
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection_proc:
+        Image|endswith:
+            - '\bitsadmin.exe'
+            - '\curl.exe'
+    selection_domain:
+        CommandLine|contains:
+            - 'antispam3.com'
+            - 'antispam2.com'
+            - 'upd7a.com'
+            - 'upd7.com'
+            - 'upd9.com'
+            - 'upd5.pro'
+    condition: selection_proc and selection_domain
+falsepositives:
+    - A researcher detonating the published domains
+level: high
+tags:
+    - attack.command_and_control
+    - attack.t1105
+    - attack.lateral_movement
+    - attack.t1219
+    - attack.initial_access
+    - attack.t1566.004

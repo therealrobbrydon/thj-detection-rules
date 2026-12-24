@@ -1,0 +1,44 @@
+# Hunting Medusa Ransomware After the August 2026 CISA Update
+# Guide: https://threathuntersjournal.com/blog/medusa-ransomware-crosses-the-500-victim-mark-what-the-latest-numbers-tell-defenders-2026-08-23
+# Interactive Workbench: https://threathuntersjournal.com/packs/medusa-ransomware-crosses-the-500-victim-mark-what-the-latest-numbers-tell-defenders-2026-08-23
+# MITRE ATT&CK: T1190, T1566, T1059.001, T1059.003, T1047, T1569.002, T1003.001, T1558, T1021.001, T1219, T1567.002, T1486, T1490, T1489
+# Source: Threat Hunters Journal (edited by Rob Brydon)
+title: Medusa ransomware files or command fragments from AA25-071A
+id: 88686346-f2b7-44d2-9601-85c1adb3f4cc
+status: experimental
+description: Process activity matching file names or command fragments in the August 18, 2026 update to CISA advisory AA25-071A.
+references:
+    - https://www.cisa.gov/news-events/cybersecurity-advisories/aa25-071a
+author: Rob Brydon
+date: 2026-10-08
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection_names:
+        Image|endswith:
+            - '\gaze.exe'
+            - '\mimilib.dll'
+            - '\openrdp.bat'
+            - '\nezha-agent.exe'
+    selection_cmd:
+        CommandLine|contains:
+            - 'fDenyTSConnections'
+            - 'kiwissp.log'
+            - 'NZ_SERVER'
+            - 'nezhahq/scripts'
+            - 'comsvcs.dll'
+    condition: selection_names or selection_cmd
+falsepositives:
+    - An administrator running a published detection test
+    - A hostname or script that happens to contain one command fragment
+level: high
+tags:
+    - attack.execution
+    - attack.t1059.001
+    - attack.lateral_movement
+    - attack.t1021.001
+    - attack.credential_access
+    - attack.t1003.001
+    - attack.impact
+    - attack.t1486

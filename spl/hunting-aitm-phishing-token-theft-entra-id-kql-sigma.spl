@@ -1,0 +1,18 @@
+# Hunting Adversary-in-the-Middle (AiTM) Phishing and Session Token Theft in Microsoft Entra ID
+# Guide: https://threathuntersjournal.com/blog/hunting-aitm-phishing-token-theft-entra-id-kql-sigma
+# Interactive Workbench: https://threathuntersjournal.com/packs/hunting-aitm-phishing-token-theft-entra-id-kql-sigma
+# MITRE ATT&CK: T1566.002, T1557, T1539, T1550.004, T1098.005, T1114.003
+# Source: Threat Hunters Journal (edited by Rob Brydon)
+# Query 1: For Splunk deployments ingesting Entra ID (`azure:aad:signin`) and Office 365 (`o365:management:activity`) logs, group successful sign-ins by `SessionId` and flag sessions spanning multiple ASNs or hosting providers within two hours:
+index=* sourcetype="azure:aad:signin" properties.status.errorCode=0
+| eval session_id=coalesce('properties.sessionId', sessionId),
+       upn=lower(coalesce('properties.userPrincipalName', userPrincipalName)),
+       ip=coalesce('properties.ipAddress', ipAddress),
+       asn=coalesce('properties.autonomousSystemNumber', autonomousSystemNumber),
+       ua=coalesce('properties.userAgent', userAgent)
+| where isnotnull(session_id) AND session_id!=""
+| stats earliest(_time) as first_seen latest(_time) as last_seen dc(asn) as asn_count dc(ip) as ip_count values(ip) as ips values(asn) as asns values(ua) as user_agents by upn, session_id
+| eval span_minutes=round((last_seen - first_seen) / 60, 1)
+| where asn_count >= 2 AND span_minutes <= 120
+| convert ctime(first_seen) ctime(last_seen)
+| sort - last_seen

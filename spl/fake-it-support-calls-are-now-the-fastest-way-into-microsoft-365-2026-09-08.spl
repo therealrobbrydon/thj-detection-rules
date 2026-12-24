@@ -1,0 +1,8 @@
+# Hunting Microsoft Teams Help-Desk Vishing and Quick Assist
+# Guide: https://threathuntersjournal.com/blog/fake-it-support-calls-are-now-the-fastest-way-into-microsoft-365-2026-09-08
+# Interactive Workbench: https://threathuntersjournal.com/packs/fake-it-support-calls-are-now-the-fastest-way-into-microsoft-365-2026-09-08
+# MITRE ATT&CK: T1566.004, T1566.003, T1219, T1557, T1539, T1105, T1569.002, T1486
+# Source: Threat Hunters Journal (edited by Rob Brydon)
+# Query 1: The domain half is the high-confidence search. The extension half is noisy and belongs next to the Teams chat, not as a tenant-wide alert.
+index=edr earliest=-30d@d (process_name="bitsadmin.exe" OR process_name="curl.exe") (command="*antispam3.com*" OR command="*upd7a.com*" OR command="*upd7.com*" OR command="*upd9.com*" OR command="*upd5.pro*")
+| stats count, values(command) as command, earliest(_time) as first_seen by host, user

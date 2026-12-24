@@ -1,0 +1,15 @@
+# Hunting SonicWall SMA1000 CVE-2026-83548 and CVE-2026-83549
+# Guide: https://threathuntersjournal.com/blog/sonicwall-s-sma-1000-under-siege-inside-the-cvss-10-0-ssrf-to-rce-chain-attackers-are-already-using-2026-09-03
+# Interactive Workbench: https://threathuntersjournal.com/packs/sonicwall-s-sma-1000-under-siege-inside-the-cvss-10-0-ssrf-to-rce-chain-attackers-are-already-using-2026-09-03
+# MITRE ATT&CK: T1190, T1059, T1078
+# Source: Threat Hunters Journal (edited by Rob Brydon)
+# Query 1: Firewall logs of connections originated by the appliance are the SSRF view. Replace the source address with the SMA1000.
+index=firewall earliest=-14d@d src_ip=10.9.0.20
+| where dest_ip=src_ip OR cidrmatch("127.0.0.0/8", dest_ip) OR cidrmatch("169.254.0.0/16", dest_ip) OR cidrmatch("10.0.0.0/8", dest_ip) OR cidrmatch("192.168.0.0/16", dest_ip)
+| stats count, values(dest_port) as dest_port, earliest(_time) as first_seen by dest_ip
+| sort - count
+
+# Query 2: Admin sessions, if the console logs are forwarded:
+index=sma_admin earliest=-14d@d action=login
+| where NOT cidrmatch("10.0.0.0/8", src_ip)
+| stats count, values(user) as user, earliest(_time) as first_seen by src_ip

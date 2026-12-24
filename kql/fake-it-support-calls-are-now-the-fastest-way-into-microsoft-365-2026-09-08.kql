@@ -1,0 +1,31 @@
+// Hunting Microsoft Teams Help-Desk Vishing and Quick Assist
+// Guide: https://threathuntersjournal.com/blog/fake-it-support-calls-are-now-the-fastest-way-into-microsoft-365-2026-09-08
+// Interactive Workbench: https://threathuntersjournal.com/packs/fake-it-support-calls-are-now-the-fastest-way-into-microsoft-365-2026-09-08
+// MITRE ATT&CK: T1566.004, T1566.003, T1219, T1557, T1539, T1105, T1569.002, T1486
+// Source: Threat Hunters Journal (edited by Rob Brydon)
+// Query 1: `EmailEvents` and `CloudAppEvents` columns are from Defender XDR. The Teams filter follows the fields Microsoft's post uses. The query is not their query. The display names are theirs.
+EmailEvents
+| where Timestamp > ago(14d)
+| where EmailDirection =~ "Inbound"
+| summarize messages = count() by RecipientEmailAddress, bin(Timestamp, 1h)
+| where messages > 200
+| order by messages desc
+
+// Query 2: Two hundred messages an hour is a threshold for a human to review, not a number Microsoft published. Storm-1811's floods are the reason to look. Your own mailing lists will appear. Exclude them.
+CloudAppEvents
+| where Timestamp > ago(30d)
+| where Application =~ "Microsoft Teams"
+| where ActionType =~ "ChatCreated"
+| where RawEventData.ParticipantInfo.HasForeignTenantUsers == true
+| where tostring(RawEventData.CommunicationType) =~ "OneonOne"
+| extend displayName = tostring(RawEventData.Members[0].DisplayName)
+| where displayName in~ ("Help Desk", "Help Desk IT", "Help Desk Support", "IT Support", "Help Desk Team", "Help Desk Manager")
+| project Timestamp, AccountDisplayName, AccountId, displayName, IPAddress
+
+// Query 3: "Help Desk Team" and "Help Desk Manager" are included because Microsoft's published query and Sophos's write-up of the same playbook use those variants. Drop any string your real external partners use.
+DeviceProcessEvents
+| where Timestamp > ago(30d)
+| where FileName in~ ("bitsadmin.exe", "curl.exe")
+| where ProcessCommandLine has_any ("antispam3.com", "antispam2.com", "upd7a.com", "upd7.com", "upd9.com", "upd5.pro")
+    or ProcessCommandLine has_any (".bat", ".zip", ".cmd")
+| project Timestamp, DeviceName, AccountName, FileName, ProcessCommandLine, InitiatingProcessFileName

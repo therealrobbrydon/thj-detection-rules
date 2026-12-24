@@ -1,0 +1,30 @@
+// Hunting EvilTokens Device-Code Phishing in Entra ID
+// Guide: https://threathuntersjournal.com/blog/inside-the-eviltokens-takedown-microsoft-dismantles-an-ai-powered-device-code-phishing-empire-2026-09-23
+// Interactive Workbench: https://threathuntersjournal.com/packs/inside-the-eviltokens-takedown-microsoft-dismantles-an-ai-powered-device-code-phishing-empire-2026-09-23
+// MITRE ATT&CK: T1566, T1204.001, T1528, T1550, T1098, T1114.003
+// Source: Threat Hunters Journal (edited by Rob Brydon)
+// Query 1: `SigninLogs` columns below are from Microsoft's Azure Monitor reference. `ResultType` is a string in that table. `CloudAppEvents` columns are from the Defender XDR schema. `New-InboxRule` and `Set-InboxRule` are Exchange mailbox audit operations; confirm the `ActionType` string in your tenant before you alert on it.
+SigninLogs
+| where TimeGenerated > ago(30d)
+| where AuthenticationProtocol =~ "deviceCode"
+| where ResultType == "0"
+| project TimeGenerated, UserPrincipalName, AppDisplayName, ResourceDisplayName, IPAddress, UserAgent, RiskLevelDuringSignIn, AuthenticationRequirement
+| order by TimeGenerated desc
+
+CloudAppEvents
+| where Timestamp > ago(30d)
+| where ActionType in~ ("New-InboxRule", "Set-InboxRule")
+| project Timestamp, AccountObjectId, AccountDisplayName, IPAddress, ActionType, Application, ObjectName
+
+// Query 3: Join the two on the user once you have both tables in one workspace. A practical Sentinel version, if Office 365 audit logs are in `OfficeActivity` and sign-ins are in `SigninLogs`:
+let codes = SigninLogs
+    | where TimeGenerated > ago(14d)
+    | where AuthenticationProtocol =~ "deviceCode" and ResultType == "0"
+    | project CodeTime = TimeGenerated, UserPrincipalName, CodeIP = IPAddress, AppDisplayName;
+OfficeActivity
+| where TimeGenerated > ago(14d)
+| where Operation in ("New-InboxRule", "Set-InboxRule")
+| project RuleTime = TimeGenerated, UserId, Operation, ClientIP
+| join kind=inner codes on $left.UserId == $right.UserPrincipalName
+| where RuleTime between (CodeTime .. (CodeTime + 1d))
+| project CodeTime, RuleTime, UserPrincipalName, CodeIP, ClientIP, AppDisplayName, Operation

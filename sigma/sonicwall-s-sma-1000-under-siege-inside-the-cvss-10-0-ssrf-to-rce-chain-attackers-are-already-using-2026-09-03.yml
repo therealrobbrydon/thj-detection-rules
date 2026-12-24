@@ -1,0 +1,32 @@
+# Hunting SonicWall SMA1000 CVE-2026-83548 and CVE-2026-83549
+# Guide: https://threathuntersjournal.com/blog/sonicwall-s-sma-1000-under-siege-inside-the-cvss-10-0-ssrf-to-rce-chain-attackers-are-already-using-2026-09-03
+# Interactive Workbench: https://threathuntersjournal.com/packs/sonicwall-s-sma-1000-under-siege-inside-the-cvss-10-0-ssrf-to-rce-chain-attackers-are-already-using-2026-09-03
+# MITRE ATT&CK: T1190, T1059, T1078
+# Source: Threat Hunters Journal (edited by Rob Brydon)
+title: SonicWall SMA management login from a non-admin network
+id: e0352b81-f7fb-4e17-b278-6d48e5e78726
+status: experimental
+description: Admin login to an SMA appliance from outside the administration network. CVE-2026-83549 requires an administrator session on the SMA1000 management console.
+references:
+    - https://nvd.nist.gov/vuln/detail/CVE-2026-83549
+    - https://www.cisa.gov/known-exploited-vulnerabilities-catalog?field_cve=CVE-2026-83549
+author: Rob Brydon
+date: 2026-10-08
+logsource:
+    category: authentication
+    product: sonicwall
+detection:
+    selection:
+        action: login
+        interface: management
+    filter_admin_net:
+        src_ip|cidr: '10.0.0.0/8'
+    condition: selection and not filter_admin_net
+falsepositives:
+    - An administrator on a network outside the CIDR you listed
+level: medium
+tags:
+    - attack.initial_access
+    - attack.t1078
+    - attack.execution
+    - attack.t1059

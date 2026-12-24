@@ -1,0 +1,44 @@
+// Hunting Adversary-in-the-Middle (AiTM) Phishing and Session Token Theft in Microsoft Entra ID
+// Guide: https://threathuntersjournal.com/blog/hunting-aitm-phishing-token-theft-entra-id-kql-sigma
+// Interactive Workbench: https://threathuntersjournal.com/packs/hunting-aitm-phishing-token-theft-entra-id-kql-sigma
+// MITRE ATT&CK: T1566.002, T1557, T1539, T1550.004, T1098.005, T1114.003
+// Source: Threat Hunters Journal (edited by Rob Brydon)
+// Query 1: The highest-fidelity KQL hunt looks for a single Entra ID `SessionId` observed across multiple distinct ASNs or countries within a short window, especially when one leg lacks a compliant or Hybrid Azure AD Joined device identifier:
+let lookback = 7d;
+SigninLogs
+| where TimeGenerated > ago(lookback)
+| where ResultType == "0"
+| where isnotempty(SessionId)
+| extend Country = tostring(LocationDetails.countryOrRegion),
+         IsCompliant = tostring(DeviceDetail.isCompliant),
+         IsManaged = tostring(DeviceDetail.isManaged)
+| summarize
+    FirstSeen = min(TimeGenerated),
+    LastSeen = max(TimeGenerated),
+    DistinctIPs = dcount(IPAddress),
+    DistinctASNs = dcount(AutonomousSystemNumber),
+    IPs = make_set(IPAddress, 10),
+    ASNs = make_set(AutonomousSystemNumber, 10),
+    Countries = make_set(Country, 5),
+    UserAgents = make_set(UserAgent, 5),
+    ManagedStates = make_set(IsManaged, 4)
+    by UserPrincipalName, SessionId
+| where DistinctASNs >= 2 and datetime_diff('minute', LastSeen, FirstSeen) <= 120
+| sort by LastSeen desc
+
+// Query 2: Correlate risky or unmanaged interactive sign-ins with immediate post-login persistence in `AuditLogs` and `OfficeActivity`—specifically MFA device registration or inbox rule creation within 60 minutes:
+let lookback = 7d;
+let UnmanagedLogins = SigninLogs
+| where TimeGenerated > ago(lookback)
+| where ResultType == "0"
+| where tostring(DeviceDetail.isManaged) != "true" and tostring(DeviceDetail.isCompliant) != "true"
+| project LoginTime = TimeGenerated, UserPrincipalName = tolower(UserPrincipalName), LoginIP = IPAddress, LoginASN = AutonomousSystemNumber, UserAgent;
+let SuspiciousRules = OfficeActivity
+| where TimeGenerated > ago(lookback)
+| where Operation in~ ("New-InboxRule", "Set-InboxRule", "UpdateInboxRules")
+| project RuleTime = TimeGenerated, UserPrincipalName = tolower(UserId), Operation, RuleIP = ClientIP, Parameters;
+UnmanagedLogins
+| join kind=inner SuspiciousRules on UserPrincipalName
+| where RuleTime between (LoginTime .. (LoginTime + 60m))
+| project LoginTime, RuleTime, UserPrincipalName, LoginIP, RuleIP, LoginASN, Operation, Parameters
+| sort by RuleTime desc

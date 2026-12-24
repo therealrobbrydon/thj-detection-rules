@@ -1,0 +1,9 @@
+# Hunting Medusa Ransomware After the August 2026 CISA Update
+# Guide: https://threathuntersjournal.com/blog/medusa-ransomware-crosses-the-500-victim-mark-what-the-latest-numbers-tell-defenders-2026-08-23
+# Interactive Workbench: https://threathuntersjournal.com/packs/medusa-ransomware-crosses-the-500-victim-mark-what-the-latest-numbers-tell-defenders-2026-08-23
+# MITRE ATT&CK: T1190, T1566, T1059.001, T1059.003, T1047, T1569.002, T1003.001, T1558, T1021.001, T1219, T1567.002, T1486, T1490, T1489
+# Source: Threat Hunters Journal (edited by Rob Brydon)
+# Query 1: Splunk field names vary. This SPL is valid; point `process_name` and `command` at your endpoint sourcetype.
+index=edr earliest=-180d@d (process_name="gaze.exe" OR process_name="mimilib.dll" OR process_name="openrdp.bat" OR process_name="nezha-agent.exe" OR command="*fDenyTSConnections*" OR command="*NZ_SERVER*" OR command="*comsvcs.dll*")
+| stats count, values(command) as command, earliest(_time) as first_seen, latest(_time) as last_seen by host, user, process_name
+| sort - count

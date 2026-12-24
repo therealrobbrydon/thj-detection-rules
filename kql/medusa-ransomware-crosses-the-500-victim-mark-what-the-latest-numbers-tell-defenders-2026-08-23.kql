@@ -1,0 +1,24 @@
+// Hunting Medusa Ransomware After the August 2026 CISA Update
+// Guide: https://threathuntersjournal.com/blog/medusa-ransomware-crosses-the-500-victim-mark-what-the-latest-numbers-tell-defenders-2026-08-23
+// Interactive Workbench: https://threathuntersjournal.com/packs/medusa-ransomware-crosses-the-500-victim-mark-what-the-latest-numbers-tell-defenders-2026-08-23
+// MITRE ATT&CK: T1190, T1566, T1059.001, T1059.003, T1047, T1569.002, T1003.001, T1558, T1021.001, T1219, T1567.002, T1486, T1490, T1489
+// Source: Threat Hunters Journal (edited by Rob Brydon)
+// Query 1: Defender XDR names below are from Microsoft's schema for DeviceProcessEvents and DeviceFileEvents. The 180-day window covers the advisory's April 2026 investigations through the August 18 update. Narrow it to your retention. Interactsh is separated so a research detonation is not mixed with gaze.exe.
+DeviceProcessEvents
+| where Timestamp > ago(180d)
+| where FileName in~ ("gaze.exe", "gaze.py", "mimilib.dll", "openrdp.bat", "nezha-agent.exe", "cloudflared.exe")
+    or ProcessCommandLine has_any ("fDenyTSConnections", "kiwissp.log", "comsvcs.dll", "NZ_SERVER", "nezhahq/scripts")
+    or InitiatingProcessCommandLine has "powershell -exec bypass -enc"
+| project Timestamp, DeviceName, AccountName, FileName, FolderPath, ProcessCommandLine, InitiatingProcessFileName
+
+DeviceFileEvents
+| where Timestamp > ago(180d)
+| where FileName endswith ".medusa"
+    or FileName in~ ("!!!READ_ME_MEDUSA!!!.txt", "kiwissp.log", "ngconf.txt", "RunFileCopy.cmd", "openrdp.bat")
+| project Timestamp, DeviceName, ActionType, FileName, FolderPath, InitiatingProcessFileName, InitiatingProcessAccountName
+
+DeviceNetworkEvents
+| where Timestamp > ago(180d)
+| where RemoteUrl has_any ("oast.site", "oast.pro", "oast.fun")
+| summarize hits = count(), first_seen = min(Timestamp), last_seen = max(Timestamp) by DeviceName, RemoteUrl
+| order by hits desc

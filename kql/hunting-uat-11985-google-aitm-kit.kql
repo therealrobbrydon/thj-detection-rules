@@ -1,0 +1,55 @@
+// Hunting UAT-11985: Real-Time Google Session Theft Behind Event Invites
+// Guide: https://threathuntersjournal.com/blog/hunting-uat-11985-google-aitm-kit
+// Interactive Workbench: https://threathuntersjournal.com/packs/hunting-uat-11985-google-aitm-kit
+// MITRE ATT&CK: T1566.002, T1566.001, T1204.001, T1557, T1539, T1550.004
+// Source: Threat Hunters Journal (edited by Rob Brydon)
+// Query 1: Defender XDR names below are from Microsoft's schema for `EmailEvents`, `EmailUrlInfo`, and `DeviceNetworkEvents`. `UrlDomain` is the domain or host, so the filters match both `morelessty.com` and hosts such as `google.morelessty.com` and `accounts.natrlyi.com`. The 180-day lookback covers Talos's mid-2026 observation through the October 8 report. Narrow it to your retention.
+let lookback = 180d;
+let kitSenders = dynamic([
+    "hoangthikieuanh254@gmail.com",
+    "chenzhengyu1989@gmail.com",
+    "tonn9127@gmail.com"
+]);
+let urlHits = EmailUrlInfo
+    | where Timestamp > ago(lookback)
+    | where UrlDomain =~ "morelessty.com" or UrlDomain endswith ".morelessty.com"
+        or UrlDomain =~ "centerhoti.com" or UrlDomain endswith ".centerhoti.com"
+        or UrlDomain =~ "natrlyi.com" or UrlDomain endswith ".natrlyi.com"
+        or Url contains "google_login_start"
+        or Url contains "google_login_check"
+        or Url contains "google_input_identifier"
+        or Url contains "google-login-assets/operation-success.html"
+    | project NetworkMessageId, Url, UrlDomain, UrlLocation;
+EmailEvents
+| where Timestamp > ago(lookback)
+| where SenderFromAddress in~ (kitSenders) or SenderMailFromAddress in~ (kitSenders)
+| project Timestamp, NetworkMessageId, SenderFromAddress, SenderMailFromAddress, SenderDisplayName, RecipientEmailAddress, Subject, Url="", UrlDomain="", UrlLocation="sender"
+| union (
+    urlHits
+    | join kind=inner (
+        EmailEvents
+        | where Timestamp > ago(lookback)
+        | project NetworkMessageId, Timestamp, SenderFromAddress, SenderMailFromAddress, SenderDisplayName, RecipientEmailAddress, Subject
+    ) on NetworkMessageId
+    | project Timestamp, NetworkMessageId, SenderFromAddress, SenderMailFromAddress, SenderDisplayName, RecipientEmailAddress, Subject, Url, UrlDomain, UrlLocation
+)
+
+// Query 2: QR destinations on the Talos domains:
+EmailUrlInfo
+| where Timestamp > ago(180d)
+| where UrlLocation =~ "QRCode"
+| where UrlDomain =~ "morelessty.com" or UrlDomain endswith ".morelessty.com"
+    or UrlDomain =~ "centerhoti.com" or UrlDomain endswith ".centerhoti.com"
+    or UrlDomain =~ "natrlyi.com" or UrlDomain endswith ".natrlyi.com"
+| project Timestamp, NetworkMessageId, Url, UrlDomain, UrlLocation
+
+DeviceNetworkEvents
+| where Timestamp > ago(180d)
+| where RemoteUrl contains "morelessty.com"
+    or RemoteUrl contains "centerhoti.com"
+    or RemoteUrl contains "natrlyi.com"
+    or RemoteUrl contains "google_login_start"
+    or RemoteUrl contains "google_login_check"
+    or RemoteUrl contains "google_input_identifier"
+    or RemoteUrl contains "google-login-assets/operation-success.html"
+| project Timestamp, DeviceName, InitiatingProcessAccountName, RemoteUrl, RemoteIP, ActionType

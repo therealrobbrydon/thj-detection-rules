@@ -1,0 +1,32 @@
+# Hunting PaperCut NG/MF After the August 2026 Emergency Patches
+# Guide: https://threathuntersjournal.com/blog/papercut-s-second-emergency-patch-why-the-first-fix-didn-t-hold-2026-08-31
+# Interactive Workbench: https://threathuntersjournal.com/packs/papercut-s-second-emergency-patch-why-the-first-fix-didn-t-hold-2026-08-31
+# MITRE ATT&CK: T1190, T1059, T1059.003, T1018, T1219, T1070
+# Source: Threat Hunters Journal (edited by Rob Brydon)
+title: PaperCut pc-app.exe spawning a shell with whoami
+id: f212ec17-dbcc-4280-814e-8ea6fbdf0c06
+status: experimental
+description: PaperCut's August 2026 bulletin describes pc-app.exe launching cmd.exe to run whoami during exploitation of CVE-2026-81578 and CVE-2026-82078.
+references:
+    - https://www.papercut.com/kb/Main/security-bulletin-27-aug-2026-urgent-security-advisory/
+author: Rob Brydon
+date: 2026-10-08
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection_parent:
+        ParentImage|endswith:
+            - '\pc-app.exe'
+    selection_child:
+        Image|endswith: '\cmd.exe'
+        CommandLine|contains: 'whoami'
+    condition: selection_parent and selection_child
+falsepositives:
+    - An administrator using the Application Server interactively to run whoami
+level: high
+tags:
+    - attack.execution
+    - attack.t1059.003
+    - attack.initial_access
+    - attack.t1190
