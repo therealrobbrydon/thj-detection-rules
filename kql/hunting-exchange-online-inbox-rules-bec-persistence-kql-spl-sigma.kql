@@ -1,0 +1,43 @@
+// Hunting Malicious Exchange Online Inbox Rules and Forwarding in Business Email Compromise (KQL, SPL, Sigma)
+// Guide: https://threathuntersjournal.com/blog/hunting-exchange-online-inbox-rules-bec-persistence-kql-spl-sigma
+// Interactive Workbench: https://threathuntersjournal.com/packs/hunting-exchange-online-inbox-rules-bec-persistence-kql-spl-sigma
+// MITRE ATT&CK: T1114.003, T1564.008, T1078.004, T1531
+// Source: Threat Hunters Journal (edited by Rob Brydon)
+// Query 1: This primary KQL query searches the CloudAppEvents table in Microsoft Defender XDR for newly created or modified inbox rules that combine message suppression actions with suspicious target folders, defensive keywords, or external forwarding:
+let lookback = 14d;
+let SuspiciousFolders = dynamic(["RSS Feeds", "Conversation History", "Deleted Items", "Junk Email", "Archive"]);
+let SensitiveKeywords = dynamic([
+    "phish", "phishing", "hacked", "hack", "compromis", "suspicious", 
+    "security", "fraud", "wire", "invoice", "payment", "remittance", 
+    "banking", "routing", "statement", "payroll", "password", "mfa"
+]);
+let SuspiciousActions = dynamic([
+    "DeleteMessage", "MarkAsRead", "MoveToFolder", 
+    "ForwardTo", "RedirectTo", "ForwardAsAttachmentTo"
+]);
+CloudAppEvents
+| where TimeGenerated > ago(lookback)
+| where Application == "Microsoft Exchange Online"
+| where ActionType in~ ("New-InboxRule", "Set-InboxRule", "UpdateInboxRules")
+| extend RuleName = tostring(RawEventData.Parameters.[0].Value)
+| extend Parameters = tostring(RawEventData.Parameters)
+| where Parameters has_any (SuspiciousActions)
+| extend HasFolderTarget = Parameters has_any (SuspiciousFolders)
+| extend HasKeywordMatch = Parameters has_any (SensitiveKeywords)
+| extend HasForwardAction = Parameters has_any ("ForwardTo", "RedirectTo", "ForwardAsAttachmentTo")
+| extend HasSingleCharName = RuleName matches regex @"^[._;\-\s]{1,3}$"
+| where HasForwardAction or (HasFolderTarget and HasKeywordMatch) or HasSingleCharName
+| project
+    TimeGenerated,
+    AccountDisplayName,
+    AccountName = tolower(AccountId),
+    IPAddress,
+    CountryCode,
+    ActionType,
+    RuleName,
+    HasForwardAction,
+    HasFolderTarget,
+    HasKeywordMatch,
+    HasSingleCharName,
+    Parameters
+| sort by TimeGenerated desc

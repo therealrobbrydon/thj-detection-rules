@@ -195,6 +195,27 @@
       }
     },
     {
+      "slug": "hunting-exchange-online-inbox-rules-bec-persistence-kql-spl-sigma",
+      "title": "Hunting Malicious Exchange Online Inbox Rules and Forwarding in Business Email Compromise (KQL, SPL, Sigma)",
+      "excerpt": "How to hunt stealthy Exchange Online inbox rules, mailbox-level forwarding, and email-hiding persistence deployed in Business Email Compromise with KQL, Splunk SPL, and Sigma.",
+      "guide_url": "https://threathuntersjournal.com/blog/hunting-exchange-online-inbox-rules-bec-persistence-kql-spl-sigma",
+      "workbench_url": "https://threathuntersjournal.com/packs/hunting-exchange-online-inbox-rules-bec-persistence-kql-spl-sigma",
+      "techniques": [
+        "T1114.003",
+        "T1564.008",
+        "T1078.004",
+        "T1531"
+      ],
+      "log_sources": [
+        "If you have Defender cloud app events"
+      ],
+      "files": {
+        "kql": "kql/hunting-exchange-online-inbox-rules-bec-persistence-kql-spl-sigma.kql",
+        "spl": "spl/hunting-exchange-online-inbox-rules-bec-persistence-kql-spl-sigma.spl",
+        "sigma": "sigma/hunting-exchange-online-inbox-rules-bec-persistence-kql-spl-sigma.yml"
+      }
+    },
+    {
       "slug": "hunting-infostealers-browser-credential-theft-windows-kql-spl-sigma",
       "title": "Hunting Browser Credential and Session-Cookie Infostealers on Windows Endpoints (KQL, Splunk SPL, and Sigma)",
       "excerpt": "How to hunt infostealers targeting Chromium and Firefox Login Data, Cookies, Local State, and DPAPI master keys on Windows endpoints with KQL, Splunk SPL, and Sigma.",

@@ -1,0 +1,57 @@
+# Hunting Malicious Exchange Online Inbox Rules and Forwarding in Business Email Compromise (KQL, SPL, Sigma)
+# Guide: https://threathuntersjournal.com/blog/hunting-exchange-online-inbox-rules-bec-persistence-kql-spl-sigma
+# Interactive Workbench: https://threathuntersjournal.com/packs/hunting-exchange-online-inbox-rules-bec-persistence-kql-spl-sigma
+# MITRE ATT&CK: T1114.003, T1564.008, T1078.004, T1531
+# Source: Threat Hunters Journal (edited by Rob Brydon)
+title: Malicious Exchange Online Inbox Rule For Message Hiding Or External Forwarding
+id: 5e7f1b24-9a3d-4c81-b5e2-0d6184a7e930
+status: experimental
+description: Detects the creation or modification of Exchange Online inbox rules configured to hide emails in obscure folders, delete security notices, or forward correspondence to external recipients during business email compromise.
+references:
+    - https://attack.mitre.org/techniques/T1114/003/
+    - https://attack.mitre.org/techniques/T1564/008/
+    - https://attack.mitre.org/techniques/T1078/004/
+author: Rob Brydon
+date: 2026-12-25
+logsource:
+    service: exchange
+    product: m365
+detection:
+    selection_operations:
+        Operation:
+            - 'New-InboxRule'
+            - 'Set-InboxRule'
+            - 'UpdateInboxRules'
+    selection_actions:
+        Parameters|contains:
+            - 'DeleteMessage'
+            - 'MoveToFolder'
+            - 'MarkAsRead'
+            - 'ForwardTo'
+            - 'RedirectTo'
+            - 'ForwardAsAttachmentTo'
+    selection_keywords:
+        Parameters|contains:
+            - 'RSS Feeds'
+            - 'Conversation History'
+            - 'Deleted Items'
+            - 'Archive'
+            - 'phish'
+            - 'security'
+            - 'invoice'
+            - 'wire'
+            - 'payment'
+            - 'bank'
+            - 'routing'
+            - 'payroll'
+    condition: selection_operations and selection_actions and selection_keywords
+falsepositives:
+    - End users configuring automated mailbox rules to sort legitimate vendor invoices or shipping confirmations into archive subfolders
+    - Helpdesk administrators setting up shared mailbox routing rules for customer support workflows
+level: high
+tags:
+    - attack.collection
+    - attack.t1114.003
+    - attack.defense_evasion
+    - attack.t1564.008
+    - attack.persistence

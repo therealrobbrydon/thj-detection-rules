@@ -1,0 +1,16 @@
+# Hunting Malicious Exchange Online Inbox Rules and Forwarding in Business Email Compromise (KQL, SPL, Sigma)
+# Guide: https://threathuntersjournal.com/blog/hunting-exchange-online-inbox-rules-bec-persistence-kql-spl-sigma
+# Interactive Workbench: https://threathuntersjournal.com/packs/hunting-exchange-online-inbox-rules-bec-persistence-kql-spl-sigma
+# MITRE ATT&CK: T1114.003, T1564.008, T1078.004, T1531
+# Source: Threat Hunters Journal (edited by Rob Brydon)
+# Query 1: In Splunk deployments receiving Microsoft 365 audit logs via the Splunk Add-on for Microsoft Office 365, query the o365:management:activity sourcetype for Exchange operations combining message deletion, concealment folders, or external forwarding:
+index=* sourcetype="o365:management:activity" Workload="Exchange"
+(Operation="New-InboxRule" OR Operation="Set-InboxRule" OR Operation="UpdateInboxRules" OR Operation="Set-Mailbox")
+| eval raw_params=coalesce(Parameters, "")
+| search (raw_params="*DeleteMessage*" OR raw_params="*MoveToFolder*" OR raw_params="*ForwardTo*" OR raw_params="*RedirectTo*" OR raw_params="*ForwardingSmtpAddress*")
+         (raw_params="*RSS Feeds*" OR raw_params="*Conversation History*" OR raw_params="*Deleted Items*" OR raw_params="*Archive*" OR raw_params="*invoice*" OR raw_params="*wire*" OR raw_params="*payment*" OR raw_params="*security*" OR raw_params="*phish*")
+| eval rule_name=case(match(raw_params, "Name[\":\s]+([^,\"]+)"), replace(raw_params, ".*Name[\":\s]+([^,\"]+).*", "\1"), true(), "Unknown")
+| stats count earliest(_time) as first_seen latest(_time) as last_seen values(Operation) as operations values(ClientIP) as client_ips values(rule_name) as rule_names by UserId, raw_params
+| convert ctime(first_seen) ctime(last_seen)
+| table first_seen, last_seen, UserId, operations, client_ips, rule_names, raw_params
+| sort - last_seen
