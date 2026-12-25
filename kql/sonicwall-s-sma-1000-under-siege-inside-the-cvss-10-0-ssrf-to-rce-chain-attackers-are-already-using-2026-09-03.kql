@@ -1,0 +1,16 @@
+// Hunting SonicWall SMA1000 CVE-2026-83548 and CVE-2026-83549
+// Guide: https://threathuntersjournal.com/blog/sonicwall-s-sma-1000-under-siege-inside-the-cvss-10-0-ssrf-to-rce-chain-attackers-are-already-using-2026-09-03
+// Interactive Workbench: https://threathuntersjournal.com/packs/sonicwall-s-sma-1000-under-siege-inside-the-cvss-10-0-ssrf-to-rce-chain-attackers-are-already-using-2026-09-03
+// MITRE ATT&CK: T1190, T1059, T1078
+// Source: Threat Hunters Journal (edited by Rob Brydon)
+// Query 1: For Microsoft Sentinel workspaces ingesting perimeter firewall logs in `CommonSecurityLog`, the same SSRF outbound check from the SMA1000 translates to KQL (replace `10.9.0.20` with your appliance IP):
+CommonSecurityLog
+| where TimeGenerated > ago(14d)
+| where SourceIP == "10.9.0.20"
+| where DestinationIP == SourceIP
+    or ipv4_is_in_range(DestinationIP, "127.0.0.0/8")
+    or ipv4_is_in_range(DestinationIP, "169.254.0.0/16")
+    or ipv4_is_in_range(DestinationIP, "10.0.0.0/8")
+    or ipv4_is_in_range(DestinationIP, "192.168.0.0/16")
+| summarize ConnectionCount = count(), DestPorts = make_set(DestinationPort), FirstSeen = min(TimeGenerated) by DestinationIP
+| sort by ConnectionCount desc

@@ -1,0 +1,11 @@
+# What the 2026 Microsoft Digital Defense Report Changes in a Hunt
+# Guide: https://threathuntersjournal.com/blog/microsoft-s-2026-digital-defense-report-ai-has-tilted-the-battlefield-toward-attackers-2026-10-03
+# Interactive Workbench: https://threathuntersjournal.com/packs/microsoft-s-2026-digital-defense-report-ai-has-tilted-the-battlefield-toward-attackers-2026-10-03
+# MITRE ATT&CK: T1110.003, T1550, T1098, T1190
+# Source: Threat Hunters Journal (edited by Rob Brydon)
+# Query 1: For Splunk deployments ingesting Entra ID sign-in logs (`sourcetype="azure:aad:signin"`), the same password-spray-then-success correlation translates to SPL:
+index=azure sourcetype="azure:aad:signin" earliest=-7d@d (properties.status.errorCode=50126 OR properties.status.errorCode=0)
+| eval src_ip='properties.ipAddress', user='properties.userPrincipalName', code='properties.status.errorCode'
+| stats count(eval(code=50126)) as failures, dc(eval(if(code=50126, user, null()))) as target_users, count(eval(code=0)) as successes, values(eval(if(code=0, user, null()))) as succeeded_users by src_ip
+| where target_users >= 10 AND successes > 0
+| sort - successes, - target_users
